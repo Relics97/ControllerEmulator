@@ -15,6 +15,7 @@ class CursorManager:
             self.SetCursor = self.user32.SetCursor
             self.LoadCursor = self.user32.LoadCursorW
             self.SetCursorPos = self.user32.SetCursorPos
+            self._set_cursor_pos = self.user32.SetCursorPos  # cached for hot path
             self.GetSystemMetrics = self.user32.GetSystemMetrics
             self.IDC_ARROW = 32512
             self.enabled = True
@@ -72,13 +73,12 @@ class CursorManager:
             return False
     
     def lock_to_center(self):
-        """Lock cursor to center of screen."""
+        """Lock cursor to center of screen.
+        
+        Called on every mouse move event so must be fast.
+        """
         if not self.enabled:
             return False
         
-        try:
-            self.SetCursorPos(self.center_x, self.center_y)
-            return True
-        except Exception as e:
-            print(f"[ERROR] Failed to lock cursor: {e}")
-            return False
+        self._set_cursor_pos(self.center_x, self.center_y)
+        return True

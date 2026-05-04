@@ -11,7 +11,6 @@ import vgamepad as vg
 from config.config import Config
 from infrastructure.cursor_manager import CursorManager
 
-
 class GamepadController:
     """Main controller for gamepad emulation and input processing."""
     
@@ -41,9 +40,15 @@ class GamepadController:
         self.r2_held = False  # Right mouse (ADS)
         self.l2_held = False  # Left mouse (Fire)
         
-        # Timing
-        self._last_update = time.time()
+        # Timing — use perf_counter for microsecond resolution
+        # (time.time() only has ~15ms resolution on Windows)
+        self._last_update = time.perf_counter()
         self._update_interval = 1.0 / Config.UPDATE_RATE_HZ
+        
+        # Constant tiny stick bias to keep CoD in controller mode
+        # This value is below in-game deadzone so it won't move the camera
+        self._stick_bias = 0.06
+        
         
         # Input listeners (set externally)
         self.mouse_listener = None
@@ -81,31 +86,20 @@ class GamepadController:
             if not self.initialize_gamepad():
                 return False
             
-            # Send wake-up signal FIRST, before blocking keyboard
-            # This ensures controller input is detected before any keyboard suppression happens
-            if self._gamepad:
-                # Send multiple signals: joystick movement + button press
-                # This combo forces even stubborn games to recognize controller mode
-                for i in range(2):
-                    # Right joystick movement (camera)
-                    self._gamepad.right_joystick_float(x_value_float=0.5, y_value_float=0.0)
-                    # Press and release a button (BACK button is least intrusive)
-                    self._gamepad.press_button(button=vg.XUSB_BUTTON.XUSB_GAMEPAD_BACK)
-                    self._gamepad.update()
-                    time.sleep(0.03)
-                    
-                    # Reset everything
-                    self._gamepad.right_joystick_float(x_value_float=0.0, y_value_float=0.0)
-                    self._gamepad.release_button(button=vg.XUSB_BUTTON.XUSB_GAMEPAD_BACK)
-                    self._gamepad.update()
-                    time.sleep(0.03)
-                print("[CONTROLLER] Sent wake-up signal to force controller mode")
-            
-            # NOW enable input suppression (after controller wake-up)
+            # FIRST: Suppress KB/M input to prevent any leakage to the game
+            # CoD games instantly switch to KB/M on any keyboard/mouse input
             if self.mouse_listener and hasattr(self.mouse_listener, 'suppress_events'):
                 self.mouse_listener.suppress_events(True)
             if self.keyboard_listener and hasattr(self.keyboard_listener, 'suppress_events'):
                 self.keyboard_listener.suppress_events(True)
+            
+            # Brief pause to let suppression take effect
+            time.sleep(0.05)
+            
+            # THEN: Send aggressive wake-up signal to force game into controller mode
+            # Uses joystick + triggers (not buttons that might open menus)
+            if self._gamepad:
+                self._send_controller_wakeup()
             
             # Lock and hide cursor
             self.cursor_manager.lock_to_center()
@@ -115,6 +109,41 @@ class GamepadController:
             
             print("[CONTROLLER] Activated - Input blocking enabled")
             return True
+    
+    def _send_controller_wakeup(self):
+        """Send aggressive controller inputs to force game into controller mode.
+        
+        CoD games (and similar) need sustained controller input to switch away
+        from KB/M mode. We send multiple frames of joystick + trigger input.
+        """
+        print("[CONTROLLER] Sending wake-up signal...")
+        
+        # Phase 1: Strong joystick movements (5 frames)
+        for i in range(5):
+            # Alternate right stick direction to simulate real controller input
+            direction = 0.7 if i % 2 == 0 else -0.7
+            self._gamepad.right_joystick_float(x_value_float=direction, y_value_float=0.0)
+            self._gamepad.left_trigger_float(0.3)
+            self._gamepad.update()
+            time.sleep(0.04)
+        
+        # Phase 2: Left stick movement (5 frames)
+        for i in range(5):
+            direction = 0.5 if i % 2 == 0 else -0.5
+            self._gamepad.left_joystick_float(x_value_float=direction, y_value_float=0.0)
+            self._gamepad.right_joystick_float(x_value_float=0.0, y_value_float=0.0)
+            self._gamepad.left_trigger_float(0.0)
+            self._gamepad.update()
+            time.sleep(0.04)
+        
+        # Phase 3: Reset to neutral
+        self._gamepad.left_joystick_float(x_value_float=0.0, y_value_float=0.0)
+        self._gamepad.right_joystick_float(x_value_float=0.0, y_value_float=0.0)
+        self._gamepad.left_trigger_float(0.0)
+        self._gamepad.right_trigger_float(0.0)
+        self._gamepad.update()
+        
+        print("[CONTROLLER] Wake-up signal sent (10 frames over 400ms)")
     
     def deactivate(self):
         """Deactivate controller mode and restore normal input."""
@@ -164,7 +193,7 @@ class GamepadController:
     
     def process_inputs(self):
         """Process all inputs and update gamepad state."""
-        current_time = time.time()
+        current_time = time.perf_counter()
         if current_time - self._last_update < self._update_interval:
             return
         
@@ -239,6 +268,11 @@ class GamepadController:
         # Clamp to valid range
         rx = max(-1.0, min(1.0, rx))
         ry = max(-1.0, min(1.0, ry))
+        
+        # If no stick movement, apply tiny bias to keep game in controller mode
+        # This replaces the separate heartbeat update() which caused race conditions
+        if rx == 0.0 and ry == 0.0:
+            rx = self._stick_bias
         
         self._gamepad.right_joystick_float(x_value_float=rx, y_value_float=ry)
         self.last_rx, self.last_ry = rx, ry

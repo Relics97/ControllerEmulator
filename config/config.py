@@ -14,16 +14,16 @@ class Config:
     # Mouse sensitivity settings
     DPI_SCALING = 0.013
     SENS_X = 1.0
-    SENS_Y = 1.0
-    ADS_SENS_MULTIPLIER = 0.9
+    SENS_Y = 1.0 
+    ADS_SENS_MULTIPLIER = 1.0
     
     # Input settings
-    DEADZONE = 0.0012
-    SMOOTHING = 0.0  # 0=no smoothing, 1=full smoothing
+    DEADZONE = 0.0010
+    SMOOTHING = 0.05  # 0=no smoothing, 1=full smoothing
     
     # Recoil control settings
     RECOIL_CONTROL_ENABLED = True
-    RECOIL_COMPENSATION = 1.8
+    RECOIL_COMPENSATION = 9.5   
     
     # Key mappings (Xbox controller button values)
     KEY_MAPPINGS = {
@@ -50,8 +50,8 @@ class Config:
     def reset_to_defaults(cls):
         """Reset all configuration to default values."""
         cls.UPDATE_RATE_HZ = 120
-        cls.ADS_SENS_MULTIPLIER = 0.9
-        cls.RECOIL_COMPENSATION = 1.8
+        cls.ADS_SENS_MULTIPLIER = 1.0
+        cls.RECOIL_COMPENSATION = 9.5
         cls.TOGGLE_KEY = 't'
         cls.KEY_MAPPINGS = {
             'space': vg.XUSB_BUTTON.XUSB_GAMEPAD_A,

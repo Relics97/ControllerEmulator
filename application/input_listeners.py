@@ -5,7 +5,12 @@ from pynput import keyboard, mouse
 
 
 class ConditionalSuppressMouseListener(mouse.Listener):
-    """Mouse listener with conditional event suppression."""
+    """Mouse listener with conditional event suppression.
+    
+    Uses suppress=False to avoid double-input issues on Windows.
+    Raw input blocking is handled by immediate_controller_nudge() in the
+    gamepad controller, which races CoD's input detection instead.
+    """
     
     def __init__(self, on_move=None, on_click=None, on_scroll=None):
         super().__init__(
@@ -27,13 +32,20 @@ class ConditionalSuppressMouseListener(mouse.Listener):
 
 
 class ConditionalSuppressKeyboardListener(keyboard.Listener):
-    """Keyboard listener with conditional event suppression."""
+    """Keyboard listener with conditional event suppression.
+    
+    Uses suppress=True so the low-level keyboard hook can block key events
+    from reaching the game when controller mode is active. This prevents
+    double input on mapped keys (e.g. spacebar + A button both triggering jump).
+    Mouse listener stays at suppress=False since mouse clicks map to analog
+    triggers which don't cause the same double-input issue.
+    """
     
     def __init__(self, on_press=None, on_release=None, toggle_key='t'):
         super().__init__(
             on_press=on_press,
             on_release=on_release,
-            suppress=False
+            suppress=True
         )
         self._suppress = False
         self._toggle_key = toggle_key
