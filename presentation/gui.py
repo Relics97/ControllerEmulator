@@ -72,6 +72,52 @@ class MainWindow:
         )
         self.settings_button.pack(side=tk.LEFT, padx=5)
         
+        # Recoil compensation preset buttons
+        recoil_frame = tk.Frame(self.root)
+        recoil_frame.pack(pady=10)
+        
+        tk.Label(
+            recoil_frame,
+            text="Recoil Preset:",
+            font=("Arial", 11, "bold")
+        ).pack(side=tk.LEFT, padx=(0, 10))
+        
+        self._active_recoil_preset = None  # Track which preset is active
+        
+        self.smg_button = tk.Button(
+            recoil_frame,
+            text="SMG",
+            command=lambda: self._set_recoil_preset("smg"),
+            font=("Arial", 11, "bold"),
+            width=8,
+            height=1,
+            bg="white",
+            fg="black",
+            relief=tk.RAISED
+        )
+        self.smg_button.pack(side=tk.LEFT, padx=5)
+        
+        self.ar_button = tk.Button(
+            recoil_frame,
+            text="AR",
+            command=lambda: self._set_recoil_preset("ar"),
+            font=("Arial", 11, "bold"),
+            width=8,
+            height=1,
+            bg="white",
+            fg="black",
+            relief=tk.RAISED
+        )
+        self.ar_button.pack(side=tk.LEFT, padx=5)
+        
+        self.recoil_label = tk.Label(
+            recoil_frame,
+            text=f"({Config.RECOIL_COMPENSATION})",
+            font=("Arial", 10),
+            fg="gray"
+        )
+        self.recoil_label.pack(side=tk.LEFT, padx=5)
+        
         # Instructions
         instructions = tk.Label(
             self.root,
@@ -102,6 +148,26 @@ class MainWindow:
             self.controller.deactivate()
         else:
             self.controller.activate()
+    
+    def _set_recoil_preset(self, preset):
+        """Toggle a recoil compensation preset (SMG or AR)."""
+        if preset == self._active_recoil_preset:
+            # Deactivate: reset both buttons to white
+            self._active_recoil_preset = None
+            self.smg_button.config(bg="white", relief=tk.RAISED)
+            self.ar_button.config(bg="white", relief=tk.RAISED)
+        elif preset == "smg":
+            Config.RECOIL_COMPENSATION = 9.5
+            self._active_recoil_preset = "smg"
+            self.smg_button.config(bg="#B0B0B0", relief=tk.SUNKEN)
+            self.ar_button.config(bg="white", relief=tk.RAISED)
+        elif preset == "ar":
+            Config.RECOIL_COMPENSATION = 7.5
+            self._active_recoil_preset = "ar"
+            self.ar_button.config(bg="#B0B0B0", relief=tk.SUNKEN)
+            self.smg_button.config(bg="white", relief=tk.RAISED)
+        
+        self.recoil_label.config(text=f"({Config.RECOIL_COMPENSATION})")
     
     def _open_mapping(self):
         """Open key mapping dialog."""

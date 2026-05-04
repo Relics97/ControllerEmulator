@@ -2,6 +2,7 @@
 Main entry point for the Gamepad Emulator application.
 """
 import time
+import ctypes
 import threading
 
 from config.config import Config
@@ -13,6 +14,13 @@ from presentation.gui import MainWindow
 
 def main():
     """Main application entry point."""
+    # Set Windows timer resolution to 1ms (default is 15.6ms)
+    # This makes time.sleep() and time.perf_counter() accurate
+    try:
+        ctypes.windll.winmm.timeBeginPeriod(1)
+    except Exception:
+        print("[WARNING] Could not set timer resolution")
+    
     print("=" * 60)
     print("  GAMEPAD EMULATOR - CLEAN CODE VERSION")
     print("=" * 60)
@@ -65,11 +73,16 @@ def main():
 
 
 def processing_loop(controller):
-    """Main processing loop for gamepad updates."""
+    """Main processing loop for gamepad updates.
+    
+    Uses a tight 1ms sleep instead of frame-rate sleep because
+    process_inputs() has its own high-resolution rate limiter.
+    The 1ms sleep yields CPU without adding significant latency.
+    """
     try:
         while True:
             controller.process_inputs()
-            time.sleep(1.0 / Config.UPDATE_RATE_HZ)
+            time.sleep(0.001)
     except KeyboardInterrupt:
         print("\nShutting down...")
     except Exception as e:
@@ -82,6 +95,10 @@ def cleanup(controller, keyboard_listener, mouse_listener):
     controller.shutdown()
     keyboard_listener.stop()
     mouse_listener.stop()
+    try:
+        ctypes.windll.winmm.timeEndPeriod(1)
+    except Exception:
+        pass
     print("[OK] Cleanup complete")
 
 
